@@ -1,0 +1,589 @@
+<div class="site-shell">
+  <header class="topbar">
+    <a class="brand" href="#" (click)="setPage('radar'); $event.preventDefault()">
+      <span class="brand-mark" aria-hidden="true">🐾</span>
+      <span class="brand-copy">
+        <span class="brand-title">Adopta un Amigo <span class="version-badge">PMV v1.0</span></span>
+        <small><span aria-hidden="true">📍</span> Puente Alto, Región Metropolitana</small>
+      </span>
+    </a>
+
+    <nav class="main-nav" aria-label="Navegación principal">
+      @if (auth.session()) {
+        <button class="nav-link" type="button" (click)="setPage('pets')">Mis mascotas</button>
+      }
+      @if (auth.session()) {
+        <button class="nav-link" type="button" (click)="setPage('requests')">
+          Solicitudes
+        </button>
+      }
+    </nav>
+
+    <div class="account-nav">
+      <button class="button button-refuge button-small" type="button" aria-label="Dar una mascota en adopción" (click)="openPublisher()">
+        <span aria-hidden="true">⊕</span> Dar en adopción
+      </button>
+      @if (auth.session(); as session) {
+        <span class="account-name">{{ session.username }}</span>
+        <button class="button button-outline button-small" type="button" (click)="signOut()">Salir</button>
+      } @else {
+        <button class="button button-dark button-small account-button" type="button" (click)="setPage('login')">
+          <span aria-hidden="true">♙</span> Ingresar / Cuenta
+        </button>
+      }
+    </div>
+  </header>
+
+  <main>
+    @if (errorMessage && page !== 'register') {
+      <div class="notice notice-error" role="alert">
+        <span>{{ errorMessage }}</span>
+        <button type="button" class="notice-close" aria-label="Cerrar aviso" (click)="errorMessage = ''">×</button>
+      </div>
+    }
+    @if (successMessage) {
+      <div class="notice notice-success" role="status">
+        <span>{{ successMessage }}</span>
+        <button type="button" class="notice-close" aria-label="Cerrar aviso" (click)="successMessage = ''">×</button>
+      </div>
+    }
+
+    @if (page === 'radar') {
+      <section class="radar-layout" aria-label="Radar de adopción">
+        <div class="map-card">
+          <div class="map-frame">
+            <div class="map-toolbar" role="group" aria-label="Controles del mapa">
+              <div class="map-label map-label-left"><span class="live-dot"></span> Track de mascotas · Puente Alto</div>
+              <button class="map-publish-button" type="button" (click)="openPublisher()">
+                <span aria-hidden="true">＋</span> Dar en adopción
+              </button>
+              <button class="map-label map-label-right" type="button" (click)="askForLocation()">
+                <span class="user-legend-dot"></span> {{ userLocation ? 'Tu ubicación' : 'Activar ubicación' }}
+                <span class="home-legend-dot"></span> Área aprox. hogar
+              </button>
+            </div>
+            <app-radar-map
+              [pets]="pets"
+              [selectedPetId]="selectedPet?.id ?? null"
+              [userLocation]="userLocation"
+              [searchRadius]="filters.radio ?? 5000"
+              (petSelected)="selectPet($event)"
+            />
+            @if (loading) {
+              <div class="map-loading" role="status">Buscando amigos cerca de ti…</div>
+            }
+          </div>
+        </div>
+
+        <aside class="results-panel" aria-label="Mascotas disponibles">
+          <div class="results-heading">
+            <div>
+              <h2><span class="filter-icon" aria-hidden="true">☷</span> Filtrar Radar Cercano</h2>
+            </div>
+            <button class="clear-filters" type="button" (click)="clearFilters()">Limpiar filtros</button>
+          </div>
+
+          <div class="filter-row">
+            <div class="filter-group">
+              <label for="size-filter">TAMAÑO</label>
+              <select id="size-filter" name="size" [(ngModel)]="filters.size" (ngModelChange)="applyFilters()">
+                @for (size of sizes; track size.value) {
+                  <option [value]="size.value">{{ size.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="age-filter">ETAPA DE VIDA</label>
+              <select id="age-filter" name="age" [(ngModel)]="ageStage" (ngModelChange)="setAgeStage($event)">
+                <option value="all">Todas las edades</option>
+                <option value="puppy">Cachorro</option>
+                <option value="adult">Adulto</option>
+                <option value="senior">Senior</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="radius-filter">
+            <div class="radius-heading">
+              <label for="radius-filter">Radio de búsqueda (PostGIS)</label>
+              <span>{{ (filters.radio ?? 5000) / 1000 }} km</span>
+            </div>
+            <input
+              id="radius-filter"
+              name="radius"
+              type="range"
+              min="1000"
+              max="10000"
+              step="1000"
+              [ngModel]="filters.radio ?? 5000"
+              [disabled]="!userLocation"
+              (ngModelChange)="setRadius($event)"
+            />
+            <div class="range-labels"><span>1 km (Muy cerca)</span><span>5 km</span><span>10 km (Toda la comuna)</span></div>
+            @if (!userLocation) {
+              <button class="location-cta" type="button" (click)="askForLocation()">◎ Activa tu ubicación para buscar por radio</button>
+            }
+          </div>
+
+          <div class="results-summary">
+            <span>Mostrando <strong>{{ pets.length }} perritos</strong> en tu radio</span>
+            <span class="live-status"><span class="live-dot"></span> Tiempo real (&lt;3s)</span>
+          </div>
+
+          @if (selectedPet; as pet) {
+            <article class="selected-pet">
+              <button class="detail-close" type="button" aria-label="Cerrar detalle" (click)="selectedPet = null">×</button>
+              <div class="detail-photo">
+                @if (pet.photo_url) {
+                  <img [src]="pet.photo_url" [alt]="'Foto de ' + pet.name" />
+                } @else {
+                  <span aria-hidden="true">🐶</span>
+                }
+              </div>
+              <div class="detail-content">
+                <span class="pet-shelter">{{ pet.shelter_name }} · {{ speciesLabel(pet.species) }}</span>
+                <h3>{{ pet.name }} <span class="detail-age">{{ pet.age_label }}</span></h3>
+                <p>{{ pet.description }}</p>
+                @if (pet.compatibility.length) {
+                  <div class="tag-list">
+                    @for (tag of pet.compatibility; track tag) {
+                      <span class="pet-tag">{{ tag }}</span>
+                    }
+                  </div>
+                }
+                @if (auth.session()?.role !== 'REFUGIO' && !pet.is_owner) {
+                  <button class="button button-dark apply-button" type="button" (click)="beginApplication()">
+                    Me interesa conocerle <span aria-hidden="true">↗</span>
+                  </button>
+                }
+              </div>
+            </article>
+          }
+
+          <div class="pet-list">
+            @for (pet of pets; track pet.id) {
+              <button
+                class="pet-card"
+                [class.pet-card-selected]="selectedPet?.id === pet.id"
+                type="button"
+                (click)="selectPet(pet)"
+              >
+                <span class="pet-thumb">
+                  @if (pet.photo_url) {
+                    <img [src]="pet.photo_url" [alt]="''" />
+                  } @else {
+                    <span aria-hidden="true">🐕</span>
+                  }
+                </span>
+                <span class="pet-card-copy">
+                  <strong>{{ pet.name }}</strong>
+                  <small>{{ pet.age_label }} · {{ pet.shelter_name }}</small>
+                  <span class="pet-size">{{ pet.size === 'PEQUENO' ? 'Pequeño' : pet.size === 'GRANDE' ? 'Grande' : 'Mediano' }}</span>
+                </span>
+                <span class="pet-arrow" aria-hidden="true">↗</span>
+              </button>
+            } @empty {
+              @if (!loading) {
+                <div class="empty-state">
+                  <span aria-hidden="true">🐾</span>
+                  <strong>Aún no hay amigos por aquí</strong>
+                  <p>Prueba cambiar los filtros o vuelve pronto para conocer nuevos rescatados.</p>
+                  <button class="text-button" type="button" (click)="openPublisher()">¿Quieres dar una mascota en adopción?</button>
+                </div>
+              }
+            }
+          </div>
+          <p class="privacy-note"><span aria-hidden="true">⌁</span> Las ubicaciones son aproximadas para cuidar a quienes los protegen.</p>
+        </aside>
+      </section>
+
+    }
+
+    @if (page === 'login') {
+      <section class="auth-page">
+        <div class="auth-art"><span>🐶</span><p>Tu próxima gran amistad<br />está más cerca de lo que piensas.</p></div>
+        <div class="auth-card">
+          <button class="back-link" type="button" (click)="setPage('radar')">← Volver al radar</button>
+          <span class="eyebrow">QUÉ BUENO VERTE</span>
+          <h1>Inicia sesión</h1>
+          <p class="form-intro">Entra a tu cuenta para continuar esta historia.</p>
+          <form (ngSubmit)="signIn()">
+            <label for="login-email">Correo electrónico</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" [(ngModel)]="email" required />
+            <label for="login-password">Contraseña</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" [(ngModel)]="password" required />
+            <button class="button button-dark form-submit" type="submit" [disabled]="saving">
+              {{ saving ? 'Ingresando…' : 'Ingresar a mi cuenta' }}
+            </button>
+          </form>
+          <p class="form-switch">¿Aún no tienes cuenta? <button type="button" (click)="setPage('register')">Regístrate</button></p>
+        </div>
+      </section>
+    }
+
+    @if (page === 'register') {
+      <section class="form-page">
+        <button class="back-link" type="button" (click)="setPage('radar')">← Volver al radar</button>
+        <span class="eyebrow">HAGAMOS EQUIPO</span>
+        <h1>Únete a la comunidad</h1>
+        <p class="form-intro">Crea tu cuenta para acompañar una nueva historia.</p>
+        <form class="registration-form" (ngSubmit)="signUp()">
+          <div class="form-grid">
+            <div class="form-field full">
+              <label for="register-name">Nombre</label>
+              <input id="register-name" name="displayName" autocomplete="name" [(ngModel)]="displayName" required maxlength="150" />
+            </div>
+            <div class="form-field">
+              <label for="register-email">Correo electrónico</label>
+              <input id="register-email" name="email" type="email" autocomplete="email" [(ngModel)]="email" required />
+            </div>
+            <div class="form-field">
+              <label for="register-password">Contraseña</label>
+              <input id="register-password" name="password" type="password" autocomplete="new-password" [(ngModel)]="password" required minlength="10" />
+              <div class="password-strength">
+                <div
+                  class="password-strength-track"
+                  role="progressbar"
+                  aria-label="Seguridad de la contraseña"
+                  aria-valuemin="0"
+                  aria-valuemax="5"
+                  [attr.aria-valuenow]="passwordStrength"
+                  [attr.aria-valuetext]="passwordStrengthLabel"
+                >
+                  <span
+                    class="password-strength-fill"
+                    [class]="passwordStrengthTone"
+                    [style.width.%]="passwordStrength * 20"
+                  ></span>
+                </div>
+                <div class="password-strength-label">
+                  <span>Seguridad de la contraseña</span>
+                  <strong aria-live="polite">{{ passwordStrengthLabel }}</strong>
+                </div>
+                <small>Mínimo 10 caracteres. Evita contraseñas comunes o solo numéricas.</small>
+              </div>
+            </div>
+            <div class="form-field full">
+              <label for="account-role">Quiero participar como</label>
+              <select id="account-role" name="accountRole" [(ngModel)]="accountRole">
+                <option value="ADOPTANTE">Persona adoptante</option>
+                <option value="REFUGIO">Refugio u hogar temporal</option>
+              </select>
+            </div>
+            @if (accountRole === 'REFUGIO') {
+              <div class="form-field full">
+                <label for="shelter-name">Nombre público del refugio u hogar</label>
+                <input id="shelter-name" name="shelterName" [(ngModel)]="shelterName" required maxlength="150" />
+              </div>
+              <div class="form-field">
+                <label for="shelter-kind">Tipo de espacio</label>
+                <select id="shelter-kind" name="shelterKind" [(ngModel)]="shelterKind">
+                  <option value="REFUGIO">Refugio</option>
+                  <option value="HOGAR_TEMPORAL">Hogar temporal</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="shelter-phone">Teléfono de contacto (opcional)</label>
+                <input id="shelter-phone" name="shelterPhone" type="tel" [(ngModel)]="shelterPhone" />
+              </div>
+              <p class="form-hint full">Ubicación privada del refugio. Nunca se muestra públicamente.</p>
+              <div class="form-field">
+                <label for="shelter-lat">Latitud</label>
+                <input id="shelter-lat" name="shelterLatitude" type="number" step="any" min="-90" max="90" [(ngModel)]="shelterLatitude" required />
+              </div>
+              <div class="form-field">
+                <label for="shelter-lng">Longitud</label>
+                <input id="shelter-lng" name="shelterLongitude" type="number" step="any" min="-180" max="180" [(ngModel)]="shelterLongitude" required />
+              </div>
+            }
+          </div>
+          @if (errorMessage) {
+            <div class="notice notice-error registration-error" role="alert">
+              <span>{{ errorMessage }}</span>
+              <button type="button" class="notice-close" aria-label="Cerrar aviso" (click)="errorMessage = ''">×</button>
+            </div>
+          }
+          <button class="button button-dark form-submit" type="submit" [disabled]="saving">
+            {{ saving ? 'Creando tu cuenta…' : 'Crear mi cuenta' }}
+          </button>
+        </form>
+        <p class="form-switch">¿Ya eres parte? <button type="button" (click)="setPage('login')">Inicia sesión</button></p>
+      </section>
+    }
+
+    @if (page === 'publish') {
+      <section class="form-page publish-page">
+        <button class="back-link" type="button" (click)="setPage('radar')">← Volver al radar</button>
+        <span class="eyebrow">UNA NUEVA HISTORIA COMIENZA AQUÍ</span>
+        <h1>Publica una mascota</h1>
+        <p class="form-intro">Tres pasos sencillos para que encuentre un hogar.</p>
+        <div class="stepper" aria-label="Progreso del formulario">
+          <span [class.step-active]="publishStep >= 1"><b>1</b> Su historia</span>
+          <i></i>
+          <span [class.step-active]="publishStep >= 2"><b>2</b> Ubicación privada</span>
+          <i></i>
+          <span [class.step-active]="publishStep >= 3"><b>3</b> Revisar</span>
+        </div>
+
+        @if (publishStep === 1) {
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="pet-name">Nombre de la mascota</label>
+              <input
+                id="pet-name"
+                name="petName"
+                [(ngModel)]="petName"
+                required
+                maxlength="15"
+                pattern="[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]{1,15}"
+                title="Usa solo letras y números, hasta 15 caracteres."
+              />
+              <small>Solo letras y números; máximo 15 caracteres.</small>
+            </div>
+            <div class="form-field">
+              <label for="pet-age">Edad aproximada (meses)</label>
+              <input
+                id="pet-age"
+                name="petAge"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]{1,3}"
+                [ngModel]="petAge"
+                (ngModelChange)="onPetAgeInput($event)"
+                maxlength="3"
+                required
+              />
+              <small>Ingresa hasta 3 dígitos (máximo 999 meses).</small>
+            </div>
+            <div class="form-field">
+              <label for="pet-size">Tamaño</label>
+              <select id="pet-size" name="petSize" [(ngModel)]="petSize">
+                <option value="PEQUENO">Pequeño</option>
+                <option value="MEDIANO">Mediano</option>
+                <option value="GRANDE">Grande</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="pet-species">Especie</label>
+              <select id="pet-species" name="petSpecies" [(ngModel)]="petSpecies">
+                @for (species of speciesOptions; track species.value) {
+                  <option [value]="species.value">{{ species.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-field full">
+              <label for="pet-description">Cuéntanos sobre su personalidad</label>
+              <textarea id="pet-description" name="petDescription" rows="4" [(ngModel)]="petDescription" required maxlength="2000"></textarea>
+            </div>
+          </div>
+          <button class="button button-dark form-submit" type="button" [disabled]="!isPetNameValid || !isPetAgeValid || !petDescription" (click)="nextPublishStep()">Continuar <span>→</span></button>
+        }
+
+        @if (publishStep === 2) {
+          <div class="private-location-card">
+            <span class="private-icon">⌖</span>
+            <div>
+              <strong>¿Dónde está tu mascota?</strong>
+              <p>Usa tu ubicación actual o elige un punto en el mapa. El pin exacto se mantiene privado; en el radar público solo se muestra una zona aproximada.</p>
+            </div>
+          </div>
+          <div class="location-methods" role="group" aria-label="Cómo indicar la ubicación de la mascota">
+            <button
+              class="location-method"
+              [class.location-method-active]="petLocationMethod === 'current'"
+              type="button"
+              [disabled]="locatingPet"
+              (click)="useCurrentPetLocation()"
+            >
+              <span class="location-method-icon" aria-hidden="true">◎</span>
+              <strong>Usar mi ubicación actual</strong>
+              <small>Detectar dónde estás ahora</small>
+            </button>
+            <button
+              class="location-method"
+              [class.location-method-active]="petLocationMethod === 'map'"
+              type="button"
+              (click)="choosePetLocationOnMap()"
+            >
+              <span class="location-method-icon" aria-hidden="true">⌖</span>
+              <strong>Elegir en el mapa</strong>
+              <small>Coloca el pin donde está la mascota</small>
+            </button>
+          </div>
+          @if (locatingPet) {
+            <p class="location-feedback" role="status">Obteniendo tu ubicación actual…</p>
+          }
+          @if (petLocationMethod === 'map' && !petLocation) {
+            <p class="location-picker-instructions">Haz clic en el mapa para colocar el pin. Puedes mover el mapa y acercarte con los controles.</p>
+          }
+          @if (petLocation) {
+            <p class="location-selection-status" role="status">Ubicación seleccionada. En el radar público solo se mostrará una zona aproximada.</p>
+          }
+          @if (petLocationMethod === 'map' || petLocation) {
+            <div class="location-picker-map">
+              <app-radar-map
+                [pets]="[]"
+                [selectedLocation]="petLocation"
+                [locationPickMode]="petLocationMethod === 'map'"
+                (locationPicked)="onPetLocationPicked($event)"
+              />
+            </div>
+          }
+          <div class="form-actions">
+            <button class="button button-outline" type="button" (click)="previousPublishStep()">Atrás</button>
+            <button class="button button-dark" type="button" [disabled]="!petLocation || locatingPet" (click)="nextPublishStep()">Continuar <span>→</span></button>
+          </div>
+        }
+
+        @if (publishStep === 3) {
+          <div class="review-card">
+            <div class="review-avatar">🐶</div>
+            <div><span class="eyebrow">VISTA PREVIA</span><h2>{{ petName || 'Nombre de la mascota' }}</h2><p>{{ petDescription }}</p><small>{{ petAge }} meses · {{ petSize }} · {{ speciesLabel(petSpecies) }}</small></div>
+          </div>
+          <div class="form-field">
+            <label for="pet-photo">Fotografía (JPG o PNG, máximo 8 MB)</label>
+            <input id="pet-photo" name="petPhoto" type="file" accept="image/jpeg,image/png,image/webp" (change)="onPhotoSelected($event)" />
+          </div>
+          <div class="form-actions">
+            <button class="button button-outline" type="button" (click)="previousPublishStep()">Atrás</button>
+            <button class="button button-dark" type="button" [disabled]="saving" (click)="savePet()">
+              {{ saving ? 'Publicando…' : 'Publicar mascota' }}
+            </button>
+          </div>
+        }
+      </section>
+    }
+
+    @if (page === 'requests') {
+      <section class="form-page requests-page">
+        <button class="back-link" type="button" (click)="setPage('radar')">← Volver al radar</button>
+        <span class="eyebrow">{{ auth.session()?.role === 'REFUGIO' ? 'GESTIÓN DEL REFUGIO' : 'TUS SOLICITUDES Y POSTULACIONES' }}</span>
+        <h1>{{ auth.session()?.role === 'REFUGIO' ? 'Solicitudes recibidas' : 'Mis solicitudes' }}</h1>
+        <p class="form-intro">Sigue cada encuentro desde el primer mensaje.</p>
+        <div class="request-list">
+          @for (request of adoptionRequests; track request.id) {
+            <article class="request-card">
+              <div class="request-avatar">🐾</div>
+              <div class="request-copy">
+                <strong>{{ request.pet_name }}</strong>
+                <span>{{ request.is_incoming ? request.adopter_email : request.shelter_name }}</span>
+                <p>{{ request.message }}</p>
+                <small>{{ request.created_at | date:'mediumDate' }}</small>
+                @if (auth.session()?.role !== 'REFUGIO') {
+                  <small>{{ request.is_incoming ? 'Solicitud recibida' : 'Postulación enviada' }}</small>
+                }
+              </div>
+              <span class="request-status" [class.status-approved]="request.status === 'APROBADA'" [class.status-rejected]="request.status === 'RECHAZADA'">
+                {{ request.status === 'PENDIENTE' ? 'Pendiente' : request.status === 'APROBADA' ? 'Aprobada' : 'Rechazada' }}
+              </span>
+              @if (request.is_incoming && request.status === 'PENDIENTE') {
+                <div class="request-actions">
+                  <button class="button button-outline button-small" type="button" (click)="updateAdoptionRequest(request, 'RECHAZADA')">Rechazar</button>
+                  <button class="button button-dark button-small" type="button" (click)="updateAdoptionRequest(request, 'APROBADA')">Aprobar</button>
+                </div>
+              }
+            </article>
+          } @empty {
+            <div class="empty-state request-empty">
+              <span aria-hidden="true">♡</span>
+              <strong>Aún no hay solicitudes</strong>
+              <p>Cuando alguien se interese por una mascota que publicaste, o respondan a una postulación tuya, aparecerá aquí.</p>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    @if (page === 'pets') {
+      <section class="form-page requests-page">
+        <button class="back-link" type="button" (click)="setPage('radar')">← Volver al radar</button>
+        <span class="eyebrow">TUS PUBLICACIONES</span>
+        <h1>Mis mascotas</h1>
+        <p class="form-intro">Actualiza la disponibilidad de las mascotas que publicaste.</p>
+        <div class="request-list">
+          @for (pet of myPets; track pet.id) {
+            <article class="request-card managed-pet">
+              <div class="request-avatar">
+                @if (pet.photo_url) {
+                  <img [src]="pet.photo_url" [alt]="'Foto de ' + pet.name" />
+                } @else {
+                  <span aria-hidden="true">🐕</span>
+                }
+              </div>
+              <div class="request-copy">
+                <strong>{{ pet.name }}</strong>
+                <span>{{ pet.age_label }} · {{ speciesLabel(pet.species) }} · {{ pet.shelter_name }}</span>
+                <p>{{ pet.description }}</p>
+              </div>
+              <label class="availability-control">
+                <span>Disponibilidad</span>
+                <select
+                  [name]="'pet-status-' + pet.id"
+                  [ngModel]="pet.status"
+                  (ngModelChange)="updatePetStatus(pet, $event)"
+                >
+                  <option value="DISPONIBLE">Disponible</option>
+                  <option value="EN_PROCESO">En proceso</option>
+                  <option value="ADOPTADO">Adoptado</option>
+                </select>
+              </label>
+            </article>
+          } @empty {
+            <div class="empty-state request-empty">
+              <span aria-hidden="true">🐾</span>
+              <strong>Aún no has publicado mascotas</strong>
+              <p>Publica un perfil para que nuevas familias puedan conocerla.</p>
+              <button class="button button-dark" type="button" (click)="openPublisher()">Dar en adopción</button>
+            </div>
+          }
+        </div>
+      </section>
+    }
+  </main>
+
+  <footer class="footer">
+    <a class="brand footer-brand" href="#" (click)="setPage('radar'); $event.preventDefault()">
+      <span class="brand-mark" aria-hidden="true">🐾</span><span>adopta<span class="brand-accent">unamigo</span></span>
+    </a>
+    <span>Un encuentro puede cambiarlo todo.</span>
+    <span class="footer-privacy">Hecho con cariño y privacidad por diseño.</span>
+  </footer>
+</div>
+
+@if (showConsent) {
+  <div class="modal-backdrop" role="presentation">
+    <section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+      <button class="dialog-close" type="button" aria-label="Cerrar" (click)="showConsent = false">×</button>
+      <span class="dialog-icon">⌖</span>
+      <span class="eyebrow">TÚ DECIDES</span>
+      <h2 id="consent-title">¿Compartimos tu ubicación?</h2>
+      <p>Usaremos tu GPS solo para encontrar mascotas dentro del radio elegido. Tu ubicación no se guarda ni se comparte con refugios.</p>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" (click)="showConsent = false">Ahora no</button>
+        <button class="button button-dark" type="button" (click)="acceptLocationConsent()">Sí, buscar cerca</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (showApplication && selectedPet; as pet) {
+  <div class="modal-backdrop" role="presentation">
+    <section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="application-title">
+      <button class="dialog-close" type="button" aria-label="Cerrar" (click)="showApplication = false">×</button>
+      <span class="dialog-icon">♡</span>
+      <span class="eyebrow">UN PRIMER PASO</span>
+      <h2 id="application-title">Cuéntale al refugio por qué conectaste con {{ pet.name }}</h2>
+      <p>Tu mensaje será enviado a {{ pet.shelter_name }} para iniciar la conversación.</p>
+      <label for="application-message">Tu mensaje</label>
+      <textarea id="application-message" rows="4" name="applicationMessage" [(ngModel)]="applicationMessage" required maxlength="2000"></textarea>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" (click)="showApplication = false">Cancelar</button>
+        <button class="button button-dark" type="button" [disabled]="saving || !applicationMessage.trim()" (click)="submitApplication()">
+          {{ saving ? 'Enviando…' : 'Enviar postulación' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+<router-outlet />

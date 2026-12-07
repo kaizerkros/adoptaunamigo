@@ -1,0 +1,187 @@
+/* You can add global styles to this file, and also import other style files */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: #f8f9f5;
+  color: #304137;
+  font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid rgb(84 119 92 / 35%);
+  outline-offset: 2px;
+}
+
+a {
+  text-decoration: none;
+}
+
+.pet-map-pin {
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 6px;
+  background: #476b51;
+  box-shadow: 0 3px 10px rgb(35 54 39 / 28%);
+  color: #fff;
+  font-size: 17px;
+  transform: rotate(-45deg);
+}
+
+.pet-map-pin span {
+  transform: rotate(45deg);
+}
+
+.pet-map-pin-mixed {
+  font-size: 12px;
+}
+
+.pet-map-pin-shelter {
+  background: #765b86;
+}
+
+.location-selection-pin {
+  background: #bd6948;
+}
+
+.location-methods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.location-method {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  min-height: 105px;
+  border: 1px solid #e0e5dc;
+  border-radius: 11px;
+  padding: 14px;
+  background: #fff;
+  color: #435347;
+  text-align: left;
+  cursor: pointer;
+}
+
+.location-method-active,
+.location-method:hover:not(:disabled) {
+  border-color: #63856a;
+  background: #f3f7f0;
+}
+
+.location-method:disabled {
+  opacity: 0.7;
+}
+
+.location-method-icon {
+  color: #56785d;
+  font-size: 20px;
+}
+
+.location-method strong {
+  font-size: 12px;
+}
+
+.location-method small {
+  color: #7c877b;
+  font-size: 10px;
+}
+
+.location-feedback,
+.location-picker-instructions,
+.location-selection-status {
+  margin: 12px 0 0;
+  color: #627361;
+  font-size: 11px;
+}
+
+.location-selection-status {
+  font-weight: 600;
+}
+
+.location-picker-map {
+  height: 390px;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid #dfe5dc;
+  border-radius: 11px;
+}
+
+.leaflet-container {
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 10px;
+}
+
+.leaflet-popup-content {
+  margin: 10px 13px;
+  color: #354638;
+  font-size: 12px;
+}
+
+.shelter-map-popup strong {
+  display: block;
+  color: #354638;
+  font-size: 14px;
+}
+
+.shelter-map-popup p {
+  margin: 5px 0 8px;
+  color: #68766a;
+  font-size: 11px;
+}
+
+.shelter-map-popup ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelter-map-popup button {
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px;
+  background: #f3f7f0;
+  color: #354638;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shelter-map-popup button:hover {
+  background: #e6efe2;
+}
+
+@media (max-width: 760px) {
+  .location-methods {
+    grid-template-columns: 1fr;
+  }
+}
